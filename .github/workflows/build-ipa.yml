@@ -1,0 +1,70 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          xcodebuild build \
+            -project XiaoLiZiKeyboard.xcodeproj \
+            -scheme XiaoLiZiKeyboard \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+
+      - name: Ad-hoc sign with entitlements and package IPA
+        run: |
+          set -euo pipefail
+          APP="build/DerivedData/Build/Products/Release-iphoneos/XiaoLiZiKeyboard.app"
+          APPEX="$APP/PlugIns/KeyboardExtension.appex"
+          test -d "$APP"
+          test -d "$APPEX"
+          # Ad-hoc sign so the entitlements blob (App Group) is readable by
+          # AltStore/SideStore when they re-sign with the free Apple ID.
+          codesign --force --sign - --entitlements Keyboard/Keyboard.entitlements "$APPEX"
+          codesign --force --sign - --entitlements App/App.entitlements "$APP"
+          echo "--- appex entitlements ---"
+          codesign -d --entitlements :- "$APPEX" || true
+          echo "--- app entitlements ---"
+          codesign -d --entitlements :- "$APP" || true
+          rm -rf Payload XiaoLiZiKeyboard-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry XiaoLiZiKeyboard-unsigned.ipa Payload
+          ls -lh XiaoLiZiKeyboard-unsigned.ipa
+
+      - name: Verify IPA contents
+        run: |
+          set -euo pipefail
+          APP="Payload/XiaoLiZiKeyboard.app"
+          APPEX="$APP/PlugIns/KeyboardExtension.appex"
+          test -d "$APP"
+          test -d "$APPEX"
+          test "$(find "$APP" -maxdepth 1 -name 'switch_*.wav' | wc -l | tr -d ' ')" = "33"
+          test "$(find "$APPEX" -maxdepth 1 -name 'switch_*.wav' | wc -l | tr -d ' ')" = "33"
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APPEX/Info.plist" | grep -qx 'com.apple.keyboard-service'
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionAttributes:RequestsOpenAccess' "$APPEX/Info.plist" | grep -qx 'true'
+          unzip -l XiaoLiZiKeyboard-unsigned.ipa | grep -q 'KeyboardExtension.appex/KeyboardExtension'
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: XiaoLiZiKeyboard-unsigned-ipa
+          path: XiaoLiZiKeyboard-unsigned.ipa

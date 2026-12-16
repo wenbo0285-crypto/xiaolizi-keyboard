@@ -1,0 +1,83 @@
+name: XiaoLiZiKeyboard
+options:
+  bundleIdPrefix: com.xiaolizi
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "1.0.1"
+    CURRENT_PROJECT_VERSION: "2"
+targets:
+  XiaoLiZiKeyboard:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+      - Resources
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: 小李子鍵盤
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.xiaolizi.keyboard
+    dependencies:
+      - target: KeyboardExtension
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.xiaolizi.keyboard
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/App.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+  KeyboardExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Keyboard
+      - Shared
+      - Resources
+    info:
+      path: Keyboard/Info.plist
+      properties:
+        CFBundleDisplayName: 小李子鍵盤
+        NSExtension:
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: zh-Hant
+            RequestsOpenAccess: true
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+    entitlements:
+      path: Keyboard/Keyboard.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.xiaolizi.keyboard
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.xiaolizi.keyboard.extension
+        INFOPLIST_FILE: Keyboard/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Keyboard/Keyboard.entitlements
+        SKIP_INSTALL: true
+schemes:
+  XiaoLiZiKeyboard:
+    build:
+      targets:
+        XiaoLiZiKeyboard: all
+    run:
+      config: Release
+    archive:
+      config: Release
